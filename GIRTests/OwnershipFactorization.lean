@@ -1,4 +1,4 @@
-import GIR.Algebra.OwnershipFactorization
+import GIR.Algebra.FactorizedProduct
 
 /-! Signed regression of the component interface, including the zero cap
 and more than one saturating axis. These are finite tests, not performance
@@ -34,5 +34,25 @@ def run : IO Unit := do
   IO.println s!"ownership factorization: {cases} signed list comparisons"
 
 #eval run
+
+/-- Exercise each admissible depth and one depth beyond the axis count.
+The same cases are used for the incumbent and packed-leaf plans. -/
+def runProduct (name : String) (product : Nat → Nat → Nat → List Int → List Int → List Int) : IO Unit := do
+  let mut cases := 0
+  for c in List.range 4 do
+    for a in List.range 4 do
+      let n := cells c a
+      if n ≤ 100 then
+        for seed in List.range 12 do
+          let left := signedDigits n seed
+          let right := signedDigits n (seed+17)
+          let expected := listConvolve c a left right
+          for depth in List.range (a+2) do
+            unless product c depth a left right == expected do
+              throw (IO.userError s!"{name} mismatch: {c}, {a}, {depth}, {seed}")
+            cases := cases+1
+  IO.println s!"{name}: {cases} signed list comparisons"
+
+#eval runProduct "recursive factorization" (fun c => factorizedProduct c (listConvolve c))
 
 end GIRTests.OwnershipFactorization

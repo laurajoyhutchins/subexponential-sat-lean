@@ -50,3 +50,4 @@ import GIR.Complexity.Polynomial.PolyTRows
 import GIR.Algebra.OwnershipProjection
 import GIRTests.PackedSequentialChunks
 import GIRTests.OwnershipFactorization
+import GIRTests.FactorizedPacked

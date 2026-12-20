@@ -1,6 +1,6 @@
 import GIR.Algebra.PackedInterpretation
 import GIR.Algebra.PackedBlocks
-import GIR.Algebra.ListCoefficients
+import GIR.Algebra.FactorizedProduct
 
 /-! Exact bridge between the canonical physical ownership table and the
 guarded radix layout. The executable performs one integer multiplication;
@@ -194,6 +194,24 @@ theorem densePackedConvolve_eq (c a : Nat) (left right : List Int)
       List.getElem?_eq_getElem hk, List.getElem?_eq_getElem hk'] at he
     exact he
 
+/-- A depth-controlled component plan using the existing guarded codec.
+The production counter continues to use its incumbent certified machine. -/
+def factorizedPacked (c : Nat) : Nat → Nat → List Int → List Int → List Int :=
+  OwnershipQuotient.factorizedProduct c (densePackedConvolve c)
+
+theorem factorizedPacked_eq (c depth a : Nat) (left right : List Int)
+    (hl : left.length = denseCells c a) (hr : right.length = denseCells c a) :
+    factorizedPacked c depth a left right = listConvolve c a left right :=
+  OwnershipQuotient.factorizedProduct_eq c (densePackedConvolve c)
+    (densePackedConvolve_eq c) depth a left right hl hr
+
+/-- Maximum individual leaf guard allocation and combined leaf guard
+volume. Excludes all transforms, integer bit lengths and live buffers. -/
+def factorizedGuardProfile (c depth a : Nat) : Nat × Nat :=
+  let g := guardCells c (a - min depth a)
+  (g, OwnershipQuotient.productCalls c depth a * g)
+
+#print axioms factorizedPacked_eq
 #print axioms denseGuard_pair
 #print axioms densePackedConvolve_read
 #print axioms densePackedConvolve_eq
