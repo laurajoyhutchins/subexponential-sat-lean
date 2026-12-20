@@ -44,24 +44,6 @@ theorem row_update_poly : PolyT (fun p : RowInput =>
 
 open GIR.Algebra.OwnershipQuotient
 
-/-- The existing mixed-radix target at the least significant digit.
-An overweight current coordinate discards the contribution. -/
-theorem cellProduct_zero (c i j : Nat) :
-    cellProduct c 0 i j = if i+j ≤ c then some (i+j) else none := by
-  by_cases h : i+j ≤ c <;> simp [cellProduct, decode, combine, project, index, h]
-
-/-- Numeric recurrence for the existing target, not a new ownership
-rule. Earlier coordinates saturate; only the current digit truncates. -/
-theorem cellProduct_succ (c a i j : Nat) :
-    cellProduct c (a+1) i j =
-      (cellProduct c a (i % cells c a) (j % cells c a)).map
-        (fun k => min (c+1) (i / cells c a + j / cells c a) * cells c a + k) := by
-  unfold cellProduct
-  simp only [decode, combine, List.zipWith_cons_cons, project]
-  cases project c a
-      (List.zipWith (·+·) (decode c a (i % cells c a)) (decode c a (j % cells c a))) <;>
-    simp [index]
-
 /-- The radix weight is binary output, computed with the imported
 power theorem. Only the axis count needs a unary bound; the cap does not. -/
 theorem cells_poly {α : Type} [Enc α] {c a : α → Nat}
@@ -241,8 +223,6 @@ example : cellProduct 2 1 10 2 = none := by decide
 
 #print axioms update_poly
 #print axioms row_update_poly
-#print axioms cellProduct_zero
-#print axioms cellProduct_succ
 #print axioms cells_poly
 #print axioms target_digit_poly
 #print axioms target_remainder_poly
