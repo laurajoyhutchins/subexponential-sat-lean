@@ -1,4 +1,5 @@
 import GIR.Algebra.FactorizedProduct
+import GIR.Algebra.MixedGuardLayout
 
 /-! Signed regression of the component interface, including the zero cap
 and more than one saturating axis. These are finite tests, not performance
@@ -15,6 +16,17 @@ private def check (c a : Nat) (left right : List Int) : Bool :=
 example : check 0 0 [-2,3] [5,-7] = true := by decide
 example : check 1 0 [1,-2,3,0,-4,2] [-3,4,1,-1,2,0] = true := by decide
 example : check 0 2 [-1,2,-3,4,5,0,-2,1] [3,-2,1,0,2,-3,4,5] = true := by decide
+
+-- The compact low-axis radix must reject overflow without carrying it
+-- into another axis. The zero-cap radix-one case is also supported.
+example : MixedGuard.route 2 [false,true]
+    (MixedGuard.rank 2 [false,true] [3,1,1] + MixedGuard.rank 2 [false,true] [2,1,1]) =
+    some (MixedGuard.rank 2 [false,true] [3,2,2]) := by decide
+example : MixedGuard.route 2 [false,true]
+    (MixedGuard.rank 2 [false,true] [3,2,1] + MixedGuard.rank 2 [false,true] [2,1,1]) = none := by decide
+example : MixedGuard.route 0 [true,false] 2 = some 1 := by decide
+example : MixedGuard.leafVolume 3 4 4 0 = 16384 := by decide
+example : MixedGuard.peakLeaf 3 4 4 0 = 9604 := by decide
 
 private def signedDigits (n seed : Nat) : List Int :=
   (List.range n).map fun i => Int.ofNat (((i*7919+seed*104729)%65537)%17)-8
