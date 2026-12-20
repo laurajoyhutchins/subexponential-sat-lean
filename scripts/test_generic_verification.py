@@ -14,6 +14,106 @@ REPO = ENGINE.parent
 
 
 class GenericIntegration(unittest.TestCase):
+    def test_catalog_replay_transaction(self):
+        import sqlite3
+        from contextlib import closing
+        # CI invokes this file directly, without an installed package or PYTHONPATH.
+        package_source = str(REPO / "packages/lean-verification/src")
+        sys.path.insert(0, package_source)
+        self.addCleanup(sys.path.remove, package_source)
+        from lean_verification.catalog_analysis import compare, dependency_identities, snapshot
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            env = dict(os.environ, PYTHONPATH=str(REPO / "packages/lean-verification/src"))
+            def run(*args):
+                result = subprocess.run(args, cwd=root, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                return result.stdout
+            def commit():
+                run("git", "add", ".")
+                run("git", "-c", "user.name=Fixture", "-c",
+                    "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+            run("git", "init", "-q")
+            (root / ".gitignore").write_text(".lake/\n")
+            (root / "lean-toolchain").write_text((REPO / "lean-toolchain").read_text())
+            (root / "lakefile.lean").write_text(
+                "import Lake\nopen Lake DSL\npackage fixture\n"
+                "lean_lib Example where\n  leanOptions := #[⟨`warningAsError, true⟩]\n")
+            (root / "Example").mkdir()
+            (root / "Example/Other.lean").write_text(
+                "module\npublic section\n@[expose, noinline] def stable (n : Nat) := n + 2\n")
+            source = root / "Example.lean"
+            original = ("module\npublic import Example.Other\npublic section\n@[noinline] def fast (n : Nat) := n + 1\n"
+                        "def caller (n : Nat) := fast n\ntheorem fact : True := True.intro\n")
+            source.write_text(original)
+            run("lake", "update")
+            commit()
+            catalog = root / ".lake/declarations.sqlite"
+            def qualify(*options, destination=catalog):
+                return run(sys.executable, "-m", "lean_verification", "--root", str(root),
+                           *options, "--catalog-out", str(destination))
+            def keys():
+                with closing(sqlite3.connect(catalog)) as db:
+                    return [r[0] for r in db.execute("SELECT id FROM snapshot ORDER BY rowid")]
+            def metrics(output):
+                return json.loads(next(line.split(": ", 1)[1] for line in output.splitlines()
+                                       if line.startswith("Declaration catalog metrics: ")))
+            initial = qualify("incremental")
+            self.assertIn("2 fresh / 0 reused / 2 total", initial)
+            self.assertEqual(metrics(initial)["mode"], "fresh")
+            first, = keys()
+            warm = qualify("incremental")
+            self.assertIn("0 fresh / 2 reused / 2 total", warm)
+            self.assertEqual(metrics(warm)["mode"], "snapshot-reuse")
+            self.assertEqual(metrics(warm)["inspection_seconds"], 0)
+            self.assertEqual(keys(), [first])
+            source.write_text(original.replace("n + 1", "n + 3") +
+                              "set_option allowUnsafeReducibility true in\nattribute [irreducible] stable\n")
+            commit()
+            edited = qualify("incremental")
+            self.assertIn("1 fresh / 1 reused / 2 total", edited)
+            self.assertEqual(metrics(edited)["mode"], "partial-expression-reuse")
+            self.assertEqual(metrics(edited)["expression_modules_reused"], 1)
+            self.assertEqual(metrics(edited)["expression_declarations_reused"], 1)
+            self.assertEqual(metrics(edited)["expression_declarations_observed"], 3)
+            self.assertEqual(metrics(edited)["ir_modules_reused"], 1)
+            self.assertEqual(metrics(edited)["ir_modules_observed"], 1)
+            _, second = keys()
+            with closing(sqlite3.connect(catalog)) as db:
+                report = dependency_identities(db, second)
+                self.assertEqual(report["snapshot"]["replay_binding"]["method"], "source-replay")
+                self.assertEqual(len(report["declarations"]), 4)
+                self.assertEqual(len(report["executable_identities"]["symbols"]), 6)
+                before = snapshot(db, first)["replay_binding"]["lowered_ir"]["modules"]["Example.Other"]
+                after = snapshot(db, second)["replay_binding"]["lowered_ir"]["modules"]["Example.Other"]
+                self.assertEqual(before, after)
+                from lean_verification.catalog_analysis import declarations
+                self.assertEqual(declarations(db, second)["stable"]["kernel_metadata"]["fields"]["reducibility"],
+                                 "[irreducible]")
+                self.assertNotEqual(declarations(db, first)["stable"]["kernel_metadata"],
+                                    declarations(db, second)["stable"]["kernel_metadata"])
+                changes = compare(db, first, second)["lowered_ir_comparison"]
+                self.assertEqual([r["new"]["symbol"]["display"] for r in changes["changed"]], ["fast"])
+                self.assertEqual({r["symbol"]["display"] for r in changes["transitive_identity_changes"]},
+                                 {"fast", "caller", "fast._boxed", "caller._boxed"})
+                self.assertEqual(changes["affected_linked_declarations_new"], ["caller", "fast"])
+            # A fresh observation of the same qualified objects must have the
+            # exact same canonical identity as the partial-reuse observation.
+            independent = root / ".lake/independent.sqlite"
+            full_observation = qualify("incremental", destination=independent)
+            self.assertEqual(metrics(full_observation)["mode"], "fresh")
+            self.assertIn("Declaration catalog snapshot: " + second, full_observation)
+            self.assertIn("Qualified compilation: 2 modules; no source replay",
+                          qualify("full", "--qualify-compilation", "--log-dir", str(root / ".lake/cold-log")))
+            _, _, cold = keys()
+            with closing(sqlite3.connect(catalog)) as db:
+                binding = snapshot(db, cold)["replay_binding"]
+                self.assertEqual(binding["method"], "lake-compilation")
+                self.assertIsNotNone(binding["compilation_key"])
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_compilation_is_qualification(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
