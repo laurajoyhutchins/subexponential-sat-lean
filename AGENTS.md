@@ -6,7 +6,7 @@
 - Keep correctness and cost attached to the same executable artifact. Exponential reference computations are specifications and tests, never fast-path fallbacks.
 - Add dependencies only when mathematically justified and pin their revisions.
 - Submit narrow changes with actual kernel checks, axiom dependencies, exact repository revision and reproducible commands.
-- Use `python3 scripts/verify.py incremental` as the default development verifier. Reuse validated module artifacts; do not manually dispatch a second full replay after an exact qualified merge. Use `qualify-full` or `verify.py full` for acceptance-critical changes and independent milestone certification.
+- Use `python3 scripts/verify.py watch` for continuous local verification or `python3 scripts/verify.py incremental` for a single direct development check. Inspect `verify.py status` before claiming the working source is qualified. Reuse validated module artifacts; do not manually dispatch a second full replay after an exact qualified merge. Use `qualify-full` or `verify.py full` for acceptance-critical changes and independent milestone certification.
 - Distinguish candidate statements, written arguments, kernel-checked theorems, finite experiments and end-to-end qualification.
 - Do not claim an ETH refutation before proving and independently verifying all required obligations.
 
@@ -32,5 +32,5 @@
 - Keep auxiliary declarations private only after checking downstream dependencies. Do not change visibility merely because a proof is short.
 - Use `def` for specifications, constructions and data-valued certificates; distinguish executable definitions from noncomputable witnesses. A proof-valued certificate may be a theorem. Preserve existing statement types, names, visibility and computational behavior during classification-only edits.
 - Maintain the small reviewed role inventory for principal mathematical interfaces; classify unreviewed declarations as unclassified rather than guessing. Use the blueprint for conventional theorem, proposition, lemma and corollary labels and explicit parent results. Do not add redundant aliases or custom declaration commands.
-- Run `python3 scripts/declaration_inventory.py --check` for the source-level inventory check. It does not replace Lean elaboration, dependency analysis or kernel replay. See [declaration classification](docs/declaration-classification.md).
+- After building the current Lean modules, run `python3 scripts/declaration_inventory.py --check` for the elaborated declaration role check. It reuses the canonical environment inspector; it does not replace build freshness, dependency analysis or kernel qualification. See [declaration classification](docs/declaration-classification.md).
 - Exclude vendored sources from stylistic changes; retain the frozen contract unchanged.
