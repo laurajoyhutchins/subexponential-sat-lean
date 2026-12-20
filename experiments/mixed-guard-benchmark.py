@@ -57,20 +57,28 @@ def packed(c,s,t,left,right,stats):
             out[k]+=int.from_bytes(raw[j:j+width],'little')-half
     return out
 
+def split_axis(c,s,t,xs):
+    """One transform, shared by reconstructed and persistent products."""
+    stride=(c+2)**(s-1)*(c+1)**t
+    blocks=[xs[k*stride:(k+1)*stride] for k in range(c+2)]
+    q=(c+1)**t; n=(c+2)**(s-1)
+    total=list(map(sum,zip(*blocks)))
+    low=[v for i in range(n) for k in range(c+1) for v in blocks[k][i*q:(i+1)*q]]
+    return total,low
+
+def restore_axis(c,s,t,total,low):
+    q=(c+1)**t; n=(c+2)**(s-1)
+    parts=[[v for i in range(n) for v in low[(i*(c+1)+k)*q:(i*(c+1)+k+1)*q]] for k in range(c+1)]
+    high=[v-sum(z) for v,z in zip(total,zip(*parts))]
+    return sum(parts,[])+high
+
 def hybrid(c,a,depth,left,right,stats):
     def go(s,t,d,l,r):
         if not s or not d: return packed(c,s,t,l,r,stats)
-        stride=(c+2)**(s-1)*(c+1)**t
-        ls=[l[k*stride:(k+1)*stride] for k in range(c+2)]
-        rs=[r[k*stride:(k+1)*stride] for k in range(c+2)]
-        total=go(s-1,t,d-1,list(map(sum,zip(*ls))),list(map(sum,zip(*rs))))
-        q=(c+1)**t; n=(c+2)**(s-1)
-        def transpose(xs):
-            return [v for i in range(n) for k in range(c+1) for v in xs[k][i*q:(i+1)*q]]
-        lo=go(s-1,t+1,d-1,transpose(ls),transpose(rs))
-        parts=[[v for i in range(n) for v in lo[(i*(c+1)+k)*q:(i*(c+1)+k+1)*q]] for k in range(c+1)]
-        high=[v-sum(z) for v,z in zip(total,zip(*parts))]
-        return sum(parts,[])+high
+        lt,ll=split_axis(c,s,t,l); rt,rl=split_axis(c,s,t,r)
+        total=go(s-1,t,d-1,lt,rt)
+        low=go(s-1,t+1,d-1,ll,rl)
+        return restore_axis(c,s,t,total,low)
     return go(a,1,depth,left,right)
 
 def direct(c,a,left,right):

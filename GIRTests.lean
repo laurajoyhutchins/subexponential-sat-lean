@@ -51,3 +51,4 @@ import GIR.Algebra.OwnershipProjection
 import GIRTests.PackedSequentialChunks
 import GIRTests.OwnershipFactorization
 import GIRTests.FactorizedPacked
+import GIRTests.ComponentContraction

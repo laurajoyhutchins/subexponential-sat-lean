@@ -57,40 +57,40 @@ theorem observe_scalar (w : Exponent → Int) (u : Nat) (z : Int) :
   simp [observe]
 
 /-- Signed readout of a row for any insertion preserving the chosen observation. -/
-theorem observe_row_of_insert (w : Exponent → Int)
+theorem observe_row_of_insert (w charge : Exponent → Int)
     (ins : Exponent → Int → Poly → Poly)
-    (hins : ∀ e z p, observe w (ins e z p) = z*w e + observe w p)
+    (hins : ∀ e z p, observe w (ins e z p) = z*charge e + observe w p)
     (e : Exponent)
     (c : Int) (q acc : Poly) :
     observe w (q.foldl (fun a (f,v) =>
       ins (List.zipWith (·+·) e f) (c*v) a) acc) =
-      observe w acc + c*observe (fun f => w (List.zipWith (·+·) e f)) q := by
+      observe w acc + c*observe (fun f => charge (List.zipWith (·+·) e f)) q := by
   induction q generalizing acc with
   | nil => simp [observe]
   | cons a q ih =>
     rcases a with ⟨f,v⟩
     simp only [List.foldl_cons,ih,hins]
-    change (c*v)*w (List.zipWith (·+·) e f)+observe w acc+
-      c*observe (fun f => w (List.zipWith (·+·) e f)) q =
-        observe w acc+c*(v*w (List.zipWith (·+·) e f)+
-          observe (fun f => w (List.zipWith (·+·) e f)) q)
+    change (c*v)*charge (List.zipWith (·+·) e f)+observe w acc+
+      c*observe (fun f => charge (List.zipWith (·+·) e f)) q =
+        observe w acc+c*(v*charge (List.zipWith (·+·) e f)+
+          observe (fun f => charge (List.zipWith (·+·) e f)) q)
     rw [Int.mul_add,Int.mul_assoc]
     omega
 
 /-- Readout of all completed rows, with an arbitrary initial accumulator. -/
-theorem observe_rows_of_insert (w : Exponent → Int)
+theorem observe_rows_of_insert (w charge : Exponent → Int)
     (ins : Exponent → Int → Poly → Poly)
-    (hins : ∀ e z p, observe w (ins e z p) = z*w e + observe w p)
+    (hins : ∀ e z p, observe w (ins e z p) = z*charge e + observe w p)
     (p q acc : Poly) :
     observe w (p.foldl (fun a (e,c) => q.foldl
       (fun b (f,v) => ins (List.zipWith (·+·) e f) (c*v) b) a) acc) =
       observe w acc + observe (fun e => observe
-        (fun f => w (List.zipWith (·+·) e f)) q) p := by
+        (fun f => charge (List.zipWith (·+·) e f)) q) p := by
   exact GIR.ResourceAlgebra.foldl_observe_sum p _
-    (fun t => t.2 * observe (fun f => w (List.zipWith (·+·) t.1 f)) q)
+    (fun t => t.2 * observe (fun f => charge (List.zipWith (·+·) t.1 f)) q)
     (observe w) acc (fun t _ a => by
       rcases t with ⟨e,c⟩
-      exact observe_row_of_insert w ins hins e c q a)
+      exact observe_row_of_insert w charge ins hins e c q a)
 
 /-- The actual multiply implements coefficient convolution for every
     test functional, even when terms cancel or input keys are repeated. -/
@@ -98,7 +98,7 @@ theorem observe_mul (w : Exponent → Int) (p q : Poly) :
     observe w (mul p q) =
       observe (fun e => observe (fun f => w (List.zipWith (·+·) e f)) q) p := by
   unfold mul productRows productRow productStep
-  rw [observe_rows_of_insert w insertTerm (observe_insert w)]
+  rw [observe_rows_of_insert w w insertTerm (observe_insert w)]
   simp [observe]
 
 theorem coeff_mul (p q : Poly) (e : Exponent) :

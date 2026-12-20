@@ -42,7 +42,7 @@ theorem quotientMul_observe (c a : Nat) (w : Exponent → Int) (p q : Poly) :
     observe (liftWeight c a w) (quotientMul c a p q) =
       observe (liftWeight c a w) (mul p q) := by
   unfold quotientMul productRows productRow productStep
-  rw [observe_rows_of_insert (liftWeight c a w) (quotientInsert c a)
+  rw [observe_rows_of_insert (liftWeight c a w) (liftWeight c a w) (quotientInsert c a)
     (quotientInsert_observe c a w), observe_mul]
   simp [observe]
 
