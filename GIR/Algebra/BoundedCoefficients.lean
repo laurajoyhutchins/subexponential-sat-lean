@@ -37,6 +37,24 @@ theorem owner_findIdx (c : Nat) (e : Exponent) :
 def cellProduct (c a i j : Nat) : Option Nat :=
   (combine c a (decode c a i) (decode c a j)).map (index c a)
 
+/-- The existing mixed-radix target at the least significant digit.
+An overweight current coordinate discards the contribution. -/
+theorem cellProduct_zero (c i j : Nat) :
+    cellProduct c 0 i j = if i+j ≤ c then some (i+j) else none := by
+  by_cases h : i+j ≤ c <;> simp [cellProduct, decode, combine, project, index, h]
+
+/-- Numeric recurrence for the existing target, not a new ownership
+rule. Earlier coordinates saturate; only the current digit truncates. -/
+theorem cellProduct_succ (c a i j : Nat) :
+    cellProduct c (a+1) i j =
+      (cellProduct c a (i % cells c a) (j % cells c a)).map
+        (fun k => min (c+1) (i / cells c a + j / cells c a) * cells c a + k) := by
+  unfold cellProduct
+  simp only [decode, combine, List.zipWith_cons_cons, project]
+  cases project c a
+      (List.zipWith (·+·) (decode c a (i % cells c a)) (decode c a (j % cells c a))) <;>
+    simp [index]
+
 theorem pull_mul (c a : Nat) (w : Nat → Int) (e f : Exponent) :
     pull c a w (List.zipWith (·+·) e f) =
       pull c a (fun i => pull c a (fun j => (cellProduct c a i j).elim 0 w) f) e := by
@@ -99,7 +117,7 @@ theorem cellSum_congr (n : Nat) (f g : Nat → Int)
     simp only [cellSum]
     rw [ih (fun i hi => h i (by omega)), h n (by omega)]
 
-private theorem cellSum_delta (n j : Nat) (w : Nat → Int) :
+theorem cellSum_delta (n j : Nat) (w : Nat → Int) :
     cellSum n (fun i => if j = i then w i else 0) = if j < n then w j else 0 := by
   induction n with
   | zero => simp [cellSum]
@@ -111,7 +129,7 @@ private theorem cellSum_delta (n j : Nat) (w : Nat → Int) :
       · subst j; simp
       · simp [h, he, show ¬ j < n+1 by omega]
 
-private theorem cellSum_zero (n : Nat) : cellSum n (fun _ => 0) = 0 := by
+theorem cellSum_zero (n : Nat) : cellSum n (fun _ => 0) = 0 := by
   induction n with
   | zero => rfl
   | succ n ih => simp [cellSum, ih]
@@ -251,6 +269,8 @@ example : ownedTable 2 1 (convolve 2 1 (dense 2 1 [([2,1],3)]) (dense 2 1 [([1,1
 example : ownedTable 2 1 (convolve 2 1 (dense 2 1 [([3,2],3)]) (dense 2 1 [([0,1],-2)])) = 0 := by decide
 example : ownedTable 0 0 (dense 0 0 [([0,17],4),([1,0],9),([],8)]) = 4 := by decide
 
+#print axioms cellProduct_zero
+#print axioms cellProduct_succ
 #print axioms dense_add
 #print axioms dense_neg
 #print axioms dense_scalar

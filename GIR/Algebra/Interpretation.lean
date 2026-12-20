@@ -31,6 +31,30 @@ structure Interpretation (a : MarkedAlgebra A) (b : MarkedAlgebra B)
   neg : ∀ p q, R p q → R (a.neg p) (b.neg q)
   mul : ∀ p q p' q', R p q → R p' q' → R (a.mul p p') (b.mul q q')
 
+/-- Compose primitive preservation without reconstructing the intermediate
+representation. The intermediate witness is proof-only. -/
+theorem Interpretation.trans {a : MarkedAlgebra A} {b : MarkedAlgebra B}
+    {c : MarkedAlgebra C} {R : A → B → Prop} {S : B → C → Prop}
+    (h : Interpretation a b R) (k : Interpretation b c S) :
+    Interpretation a c (fun p r => ∃ q, R p q ∧ S q r) := by
+  constructor
+  · exact ⟨b.zero,h.zero,k.zero⟩
+  · intro w z; exact ⟨b.constant w z,h.constant w z,k.constant w z⟩
+  · intro e z p r hr
+    obtain ⟨q,hq,kq⟩ := hr
+    exact ⟨b.insert e z q,h.insert e z p q hq,k.insert e z q r kq⟩
+  · intro p r p' r' hr hr'
+    obtain ⟨q,hq,kq⟩ := hr
+    obtain ⟨q',hq',kq'⟩ := hr'
+    exact ⟨b.add q q',h.add p q p' q' hq hq',k.add q r q' r' kq kq'⟩
+  · intro p r hr
+    obtain ⟨q,hq,kq⟩ := hr
+    exact ⟨b.neg q,h.neg p q hq,k.neg q r kq⟩
+  · intro p r p' r' hr hr'
+    obtain ⟨q,hq,kq⟩ := hr
+    obtain ⟨q',hq',kq'⟩ := hr'
+    exact ⟨b.mul q q',h.mul p q p' q' hq hq',k.mul q r q' r' kq kq'⟩
+
 theorem fold_map_related (R : A → B → Prop)
     (f : A → A → A) (g : B → B → B)
     (step : ∀ a b c d, R a b → R c d → R (f a c) (g b d))
